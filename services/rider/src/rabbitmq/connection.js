@@ -1,0 +1,57 @@
+const amqp = require("amqplib");
+
+let channel;
+let connection;
+
+const QUEUE = "rider_order_events";
+const EXCHANGE = "order_events_exchange";
+
+const connectRabbitMQ = async () => {
+  try {
+    connection = await amqp.connect(process.env.RABBITMQ_URL);
+
+    connection.on("error", (error) => {
+      console.error("RabbitMQ Connection Error:", error.message);
+    });
+
+    connection.on("close", () => {
+      console.log("RabbitMQ Connection Closed");
+      channel = null;
+    });
+
+    channel = await connection.createChannel();
+
+    channel.on("error", (error) => {
+      console.error("RabbitMQ Channel Error:", error.message);
+    });
+
+    channel.on("close", () => {
+      console.log("RabbitMQ Channel Closed");
+      channel = null;
+    });
+
+    await channel.assertExchange(EXCHANGE, "fanout", {
+      durable: true
+    });
+
+    await channel.assertQueue(QUEUE, {
+      durable: true
+    });
+
+    await channel.bindQueue(QUEUE, EXCHANGE, "");
+
+    console.log("Rider Service connected to RabbitMQ");
+  } catch (error) {
+    console.error("RabbitMQ connection failed:", error.message);
+    process.exit(1);
+  }
+};
+
+const getChannel = () => channel;
+
+module.exports = {
+  connectRabbitMQ,
+  getChannel,
+  QUEUE,
+  EXCHANGE
+};

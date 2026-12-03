@@ -5,6 +5,7 @@ let channel;
 let connection;
 
 const QUEUE = "order_events";
+const EXCHANGE = "order_events_exchange";
 
 const connectRabbitMQ = async () => {
   try {
@@ -19,7 +20,7 @@ const connectRabbitMQ = async () => {
         error.message
       );
     });
-
+    
     connection.on("close", () => {
       console.log("RabbitMQ Connection Closed");
       channel = null;
@@ -40,9 +41,15 @@ const connectRabbitMQ = async () => {
       channel = null;
     });
 
+    await channel.assertExchange(EXCHANGE, "fanout", {
+      durable: true
+    });
+
     await channel.assertQueue(QUEUE, {
       durable: true
     });
+
+    await channel.bindQueue(QUEUE, EXCHANGE, "");
 
     console.log(
       "Restaurant Service connected to RabbitMQ"
@@ -63,5 +70,6 @@ const getChannel = () => channel;
 module.exports = {
   connectRabbitMQ,
   getChannel,
-  QUEUE
+  QUEUE,
+  EXCHANGE
 };
